@@ -1,0 +1,19 @@
+{
+  "ticker": "2800.HK",
+  "as_of": "2026-12-28",
+  "currency": "HKD",
+  "latest_price": 21.85,
+  "avg_daily_dollar_volume_local_m": 4200.0,
+  "median_spread_pct": 0.04,
+  "premium_discount_abs_pct": 0.08,
+  "tracking_diff_1y_pct": -0.09,
+  "tracking_diff_3y_pct": -0.08,
+  "tracking_error_1y_pct": 0.07,
+  "total_return_1y_pct": 16.5,
+  "total_return_3y_ann_pct": 4.2,
+  "annualized_volatility_pct": 22.8,
+  "max_drawdown_pct": -49.5,
+  "drawdown_2020_covid_pct": -22.8,
+  "drawdown_2022_rate_shock_pct": -36.4,
+  "fx_hkd_per_usd": 7.80
+}

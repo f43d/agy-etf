@@ -1,0 +1,33 @@
+{
+  "ticker": "2800.HK",
+  "slug": "2800_HK",
+  "market": "HK",
+  "domicile": "HK",
+  "as_of": "2026-12-28",
+  "name": "盈富基金 Tracker Fund of Hong Kong",
+  "issuer": "Hang Seng Investment Management",
+  "category": "Hong Kong Broad Equity",
+  "benchmark_index": "Hang Seng Index",
+  "currency": "HKD",
+  "aum_local_m": 156000.0,
+  "expense_ratio_pct": 0.07,
+  "trailing_yield_pct": 3.40,
+  "structure": "physical",
+  "tax_form": "HK_EXEMPT",
+  "capital_gains_distributions_5y": false,
+  "holdings_source": "issuer_trahk_daily_csv",
+  "holdings_as_of": "2026-12-28",
+  "total_holdings_count": 82,
+  "holdings": [
+    {"symbol": "0700.HK", "name": "騰訊控股", "weight_pct": 8.1},
+    {"symbol": "9988.HK", "name": "阿里巴巴-W", "weight_pct": 8.0},
+    {"symbol": "0005.HK", "name": "匯豐控股", "weight_pct": 7.8},
+    {"symbol": "3690.HK", "name": "美團-W", "weight_pct": 6.2},
+    {"symbol": "0939.HK", "name": "建設銀行", "weight_pct": 5.5},
+    {"symbol": "1299.HK", "name": "友邦保險", "weight_pct": 5.3},
+    {"symbol": "1810.HK", "name": "小米集團-W", "weight_pct": 4.9},
+    {"symbol": "0941.HK", "name": "中國移動", "weight_pct": 3.8},
+    {"symbol": "1398.HK", "name": "工商銀行", "weight_pct": 3.4},
+    {"symbol": "0388.HK", "name": "香港交易所", "weight_pct": 3.1}
+  ]
+}

@@ -1,0 +1,27 @@
+# Model routing for agy-etf (Google Antigravity)
+lead_analyst:
+  model: pro
+  role: Chief US & HK ETF Research Analyst & Editor-in-Chief
+
+subagents:
+  etf-extractor:
+    model: flash
+    role: US & HK Dual-Track Holdings/Market Extractor + Deterministic Fitness Engine Runner
+  etf-forensic:
+    model: pro
+    role: Index Methodology, Factor Tilt, Fee/Tax & Look-Through Forensic Analyst
+  etf-market:
+    model: flash
+    role: Peer Benchmarking (incl. Irish UCITS), HK After-Tax TCO & Stress Drawdown Specialist
+  etf-bull:
+    model: flash
+    role: Adversarial Bull-Case Researcher (Vehicle Fitness & Use-Case Advocate)
+  etf-bear:
+    model: flash
+    role: Adversarial Bear-Case Researcher (Hidden Risks, Concentration, Fee/Tax & Structural Flaws)
+  etf-risk-manager:
+    model: flash
+    role: Independent Risk Manager & Bull/Bear Debate Moderator
+  etf-auditor:
+    model: flash
+    role: Strictly Read-Only Independent Auditor (paired with check_etf_numbers.py)

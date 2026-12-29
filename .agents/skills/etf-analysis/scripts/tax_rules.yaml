@@ -1,0 +1,64 @@
+{
+  "domicile_tax_rules": {
+    "US": {
+      "label_zh": "美國註冊 (US 1940-Act / Grantor Trust)",
+      "hk_dividend_withholding_rate": 0.30,
+      "hk_treasury_qii_note": "純美國國債利息通常符合 QII 豁免（實務視券商自動退稅能力），預設保守計 30% 並於報告加註 QII 說明",
+      "us_estate_tax_exposed": true,
+      "us_estate_exemption_usd": 60000,
+      "stamp_duty_rate": 0.0
+    },
+    "IE_UCITS_PHYSICAL": {
+      "label_zh": "愛爾蘭註冊實物 UCITS",
+      "hk_dividend_withholding_rate": 0.15,
+      "us_estate_tax_exposed": false,
+      "us_estate_exemption_usd": null,
+      "stamp_duty_rate": 0.0
+    },
+    "IE_UCITS_SYNTHETIC": {
+      "label_zh": "愛爾蘭註冊合成掉期 UCITS",
+      "hk_dividend_withholding_rate": 0.00,
+      "us_estate_tax_exposed": false,
+      "us_estate_exemption_usd": null,
+      "stamp_duty_rate": 0.0
+    },
+    "HK": {
+      "label_zh": "香港註冊 (HKEX 掛牌)",
+      "hk_dividend_withholding_rate": 0.00,
+      "level1_underlying_note": "香港層面 0% 股息稅與 0% 印花稅；若底層含中資 H 股則基金層承擔 10% 紅利稅，若含美股則承擔 30% 預扣稅",
+      "us_estate_tax_exposed": false,
+      "us_estate_exemption_usd": null,
+      "stamp_duty_rate": 0.0
+    }
+  },
+  "us_to_ucits_peers": {
+    "VOO": ["IVV", "SPY", "CSPX.L", "VUAA.L"],
+    "SPY": ["VOO", "IVV", "CSPX.L"],
+    "IVV": ["VOO", "SPY", "CSPX.L"],
+    "VTI": ["ITOT", "SCHB", "CSPX.L"],
+    "VT": ["ACWI", "VWRA.L", "ISAC.L"],
+    "QQQ": ["QQQM", "CNDX.L", "EQQQ.L"],
+    "QQQM": ["QQQ", "CNDX.L", "EQQQ.L"],
+    "SCHD": ["VIG", "DGRO", "FUSD.L"],
+    "VIG": ["SCHD", "DGRO", "FUSD.L"],
+    "JEPI": ["JEPQ", "XYLD", "JEPG.L"],
+    "JEPQ": ["JEPI", "QYLD", "JEPG.L"],
+    "TLT": ["EDV", "VGLT", "DTLA.L"],
+    "SGOV": ["BIL", "SHV", "IB01.L"],
+    "BND": ["AGG", "AGGU.L"],
+    "GLD": ["IAU", "GLDM", "2840.HK", "IGLN.L"],
+    "IAU": ["GLDM", "GLD", "2840.HK"],
+    "SLV": ["SIVR", "PSLV"]
+  },
+  "hk_default_peers": {
+    "2800.HK": ["2833.HK", "3115.HK", "2828.HK"],
+    "2828.HK": ["2800.HK", "3115.HK"],
+    "3033.HK": ["3067.HK", "3032.HK", "3088.HK"],
+    "3067.HK": ["3033.HK", "3032.HK", "3088.HK"],
+    "3110.HK": ["3070.HK", "3190.HK", "2800.HK"],
+    "3416.HK": ["3110.HK", "3419.HK", "JEPI"],
+    "2840.HK": ["3081.HK", "GLDM", "IAU"],
+    "7200.HK": ["7226.HK", "2800.HK"],
+    "7500.HK": ["7552.HK", "2800.HK"]
+  }
+}
