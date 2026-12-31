@@ -26,6 +26,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import data_guard  # noqa: E402
+
 TAX_RULES_PATH = SCRIPT_DIR / "tax_rules.yaml"
 
 # Expense ratio category bands (% per year): (cheap_max, expensive_min, needs_reason_min)
@@ -735,15 +740,41 @@ def verify_etf(
     }
 
 
-def main() -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Deterministic 100-point US & HK ETF Fitness Engine")
     parser.add_argument("--input", required=True, help="Path to raw_etf.json")
     parser.add_argument("--market", default=None, help="Optional path to market_context.json")
+    parser.add_argument("--manifest", default=None, help="Optional path to upstream manifest.json (auto-checks sibling next to --market if present)")
+    parser.add_argument("--allow-degraded", action="store_true", help="Proceed even if upstream manifest is stale or failed")
     parser.add_argument("--portfolio", default=None, help="Optional path to user portfolio holdings JSON")
     parser.add_argument("--horizon", choices=["long", "short"], default="long", help="Investment horizon (default: long)")
     parser.add_argument("--purchase-pct", type=float, default=10.0, help="Intended purchase size % of portfolio")
     parser.add_argument("--output", required=True, help="Output path for verified_metrics.json")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+
+    # Phase 1 upstream manifest freshness gate
+    manifest_to_check: Optional[Path] = None
+    if args.manifest:
+        manifest_to_check = Path(args.manifest)
+    elif args.market:
+        sibling_manifest = Path(args.market).parent / "manifest.json"
+        if sibling_manifest.exists():
+            manifest_to_check = sibling_manifest
+
+    if manifest_to_check is not None:
+        ok, manifest_info = data_guard.verify_upstream_manifest(
+            manifest_to_check,
+            allow_degraded=args.allow_degraded,
+        )
+        if not ok:
+            freshness = manifest_info.get("freshness") if isinstance(manifest_info, dict) else None
+            err_detail = manifest_info.get("error") if isinstance(manifest_info, dict) else None
+            print(
+                f"[BLOCKED] Upstream manifest gate failed ({manifest_to_check}): "
+                f"error={err_detail}, freshness={freshness}",
+                file=sys.stderr,
+            )
+            return data_guard.EXIT_DATA_GATE_BLOCKED
 
     raw = json.loads(Path(args.input).read_text(encoding="utf-8"))
     market_ctx = json.loads(Path(args.market).read_text(encoding="utf-8")) if (args.market and Path(args.market).exists()) else {}
