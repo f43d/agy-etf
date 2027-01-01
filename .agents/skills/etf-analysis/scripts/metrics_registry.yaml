@@ -1,0 +1,304 @@
+# Apache Ossie (v0.3.0.dev0) Certified Metric Registry for f43d/agy-etf
+# CPU-only, pure-stdlib verifiable contract certifying HK After-Tax TCO (30% US WHT vs 15% UCITS vs 0% HK),
+# HHI effective holdings, portfolio overlap, and leveraged volatility decay.
+# Proprietary 6-archetype Fitness scoring curves remain untouched in verify_etf_metrics.py.
+
+version: "0.3.0.dev0"
+name: "agy_etf_certified_metrics"
+description: "Certified US & Hong Kong ETF tax-drag, HK After-Tax TCO (30% US WHT vs 15% IE UCITS vs 0% HK), concentration (HHI), overlap, and leveraged decay formula registry for agy-etf."
+
+ai_context:
+  instructions: "Use only these certified definitions for Hong Kong investor After-Tax TCO, domicile dividend withholding rates, US estate tax thresholds, HHI effective holdings, pairwise overlap, and leveraged volatility decay. Never fabricate missing expense ratios or tracking differences."
+  synonyms:
+    - "ETF semantic layer"
+    - "HK after-tax TCO registry"
+    - "agy-etf metric registry"
+
+datasets:
+  - name: "etf_issuer_metadata"
+    source: "workspace.<TICKER>.raw_etf"
+    description: "Issuer factsheet / KFS / SEC Form N-PORT metadata and holdings weights."
+    fields:
+      - name: "domicile"
+        description: "Fund tax domicile: US, IE_UCITS_PHYSICAL, IE_UCITS_SYNTHETIC, or HK."
+      - name: "expense_ratio_pct"
+        description: "Annual Total Expense Ratio (TER) in percent."
+      - name: "leverage_factor"
+        description: "Daily leverage multiplier b (e.g., 2.0, 3.0, -1.0, -2.0)."
+      - name: "holding_weight_pct"
+        description: "Individual constituent portfolio weight in percent."
+
+  - name: "etf_market_context"
+    source: "workspace.<TICKER>.market_context"
+    description: "Trailing yield, official tracking difference (TD), and annualized volatility."
+    fields:
+      - name: "trailing_yield_pct"
+        description: "Trailing 12-month distribution yield in percent."
+      - name: "tracking_diff_ref_pct"
+        description: "3-year (or 1-year fallback) tracking difference vs benchmark index in percent."
+      - name: "annualized_volatility_pct"
+        description: "Annualized realized return volatility in percent."
+
+  - name: "hk_domicile_tax_rules"
+    source: "scripts/tax_rules.yaml"
+    description: "Hong Kong non-US-resident investor tax treaty and estate tax schedule."
+    fields:
+      - name: "hk_dividend_withholding_rate"
+        description: "Statutory dividend withholding rate (0.30 US, 0.15 IE_UCITS_PHYSICAL, 0.00 IE_UCITS_SYNTHETIC, 0.00 HK)."
+      - name: "us_estate_tax_exposed"
+        description: "Boolean indicating US-situs estate tax exposure above US$60,000 for non-resident aliens."
+
+metrics:
+  - name: "hk_dividend_withholding_rate_pct"
+    label: "HK Investor Dividend Withholding Tax Rate (%)"
+    description: "Statutory dividend withholding tax rate applied to Hong Kong (non-US-resident) investors by ETF domicile: 30% US, 15% Irish Physical UCITS, 0% Irish Synthetic UCITS, 0% Hong Kong."
+    expression:
+      dialects:
+        - dialect: "ANSI_SQL"
+          expression: "hk_domicile_tax_rules.hk_dividend_withholding_rate * 100.0"
+        - dialect: "PYTHON_STDLIB"
+          expression: "round(wh_rate * 100.0, 1)"
+    ai_context:
+      instructions: "Must match scripts/tax_rules.yaml domicile_tax_rules: US=30.0%, IE_UCITS_PHYSICAL=15.0%, IE_UCITS_SYNTHETIC=0.0%, HK=0.0%."
+      synonyms:
+        - "股息預扣稅率"
+        - "WHT rate"
+    custom_extensions:
+      - vendor_name: "AGY_CERTIFIED"
+        data:
+          tier: "certified"
+          owner: "agy-etf"
+          unit: "%"
+          output_json_path: "hk_after_tax_tco.effective_withholding_rate_pct"
+          tolerance: 0.01
+          domicile_rates_pct:
+            US: 30.0
+            IE_UCITS_PHYSICAL: 15.0
+            IE_UCITS_SYNTHETIC: 0.0
+            HK: 0.0
+          null_policy: "domicile_lookup_with_explicit_fallback"
+          proprietary_boundary: "certified_regulatory_rule"
+
+  - name: "hk_annual_tax_drag_pct"
+    label: "HK Investor Annual Dividend Tax Drag (%)"
+    description: "Annual return drag from dividend withholding tax for a Hong Kong investor: trailing dividend yield multiplied by domicile withholding rate."
+    expression:
+      dialects:
+        - dialect: "ANSI_SQL"
+          expression: "COALESCE(etf_market_context.trailing_yield_pct, 0.0) * hk_domicile_tax_rules.hk_dividend_withholding_rate"
+        - dialect: "PYTHON_STDLIB"
+          expression: "round((trailing_yield_pct or 0.0) * wh_rate, 3)"
+    ai_context:
+      instructions: "For high-yield US ETFs (>=2% yield), 30% WHT often exceeds TER by 5x–20x."
+      synonyms:
+        - "年度股息稅損耗"
+        - "annual tax drag"
+    custom_extensions:
+      - vendor_name: "AGY_CERTIFIED"
+        data:
+          tier: "certified"
+          owner: "agy-etf"
+          unit: "%"
+          output_json_path: "hk_after_tax_tco.annual_tax_drag_pct"
+          tolerance: 0.002
+          null_policy: "zero_when_trailing_yield_null"
+          proprietary_boundary: "certified_public_formula"
+
+  - name: "extra_tracking_leak_pct"
+    label: "Excess Tracking Leak Beyond TER (%)"
+    description: "Unexplained negative tracking lag exceeding the stated Total Expense Ratio: max(0, -(TD_ref + TER))."
+    expression:
+      dialects:
+        - dialect: "ANSI_SQL"
+          expression: "GREATEST(0.0, -(etf_market_context.tracking_diff_ref_pct + etf_issuer_metadata.expense_ratio_pct))"
+        - dialect: "PYTHON_STDLIB"
+          expression: "round(max(0.0, -(td_ref + er_pct)), 3)"
+    ai_context:
+      instructions: "Uses 3Y tracking difference when available, falling back to 1Y tracking difference. Zero when tracking difference is better than -TER."
+      synonyms:
+        - "額外追蹤漏損"
+        - "tracking leak"
+    custom_extensions:
+      - vendor_name: "AGY_CERTIFIED"
+        data:
+          tier: "certified"
+          owner: "agy-etf"
+          unit: "%"
+          output_json_path: "cost_and_tracking.extra_tracking_leak_pct"
+          tolerance: 0.002
+          null_policy: "zero_when_td_or_er_missing"
+          proprietary_boundary: "certified_public_formula"
+
+  - name: "hk_after_tax_tco_pct"
+    label: "Hong Kong Investor After-Tax TCO (%)"
+    description: "True annual all-in holding cost for Hong Kong investors: TER + Annual Dividend Tax Drag + Excess Tracking Leak."
+    expression:
+      dialects:
+        - dialect: "ANSI_SQL"
+          expression: "etf_issuer_metadata.expense_ratio_pct + hk_annual_tax_drag_pct + extra_tracking_leak_pct"
+        - dialect: "PYTHON_STDLIB"
+          expression: "round(er_pct + annual_tax_drag_pct + extra_tracking_leak_pct, 3) if er_pct is not None else None"
+    ai_context:
+      instructions: "Core cross-domicile comparison metric (US 30% WHT vs IE UCITS 15% WHT vs HK 0% WHT). Strictly null if TER is missing."
+      synonyms:
+        - "香港稅後總持有成本"
+        - "HK After-Tax TCO"
+    custom_extensions:
+      - vendor_name: "AGY_CERTIFIED"
+        data:
+          tier: "certified"
+          owner: "agy-etf"
+          unit: "%"
+          output_json_path: "hk_after_tax_tco.hk_after_tax_tco_pct"
+          tolerance: 0.002
+          null_policy: "strict_null_if_missing_er"
+          proprietary_boundary: "certified_public_formula"
+
+  - name: "us_estate_tax_exposure_contract"
+    label: "US Estate Tax Exposure Contract (Non-Resident Alien)"
+    description: "US-domiciled ETFs expose non-US residents to US estate tax above US$60,000; Irish UCITS and HK-domiciled ETFs have zero US estate tax exposure."
+    expression:
+      dialects:
+        - dialect: "ANSI_SQL"
+          expression: "CASE WHEN etf_issuer_metadata.domicile = 'US' THEN TRUE ELSE FALSE END"
+        - dialect: "PYTHON_STDLIB"
+          expression: "bool(dom_rule.get('us_estate_tax_exposed', domicile == 'US'))"
+    ai_context:
+      instructions: "Always disclose the US$60,000 non-resident alien exemption threshold for US-domiciled ETFs."
+      synonyms:
+        - "美國遺產稅敞口"
+    custom_extensions:
+      - vendor_name: "AGY_CERTIFIED"
+        data:
+          tier: "certified"
+          owner: "agy-etf"
+          unit: "boolean"
+          output_json_path: "hk_after_tax_tco.us_estate_tax_exposed"
+          tolerance: 0.0
+          us_exemption_usd: 60000
+          null_policy: "boolean_contract"
+          proprietary_boundary: "certified_regulatory_rule"
+
+  - name: "hhi_concentration"
+    label: "Herfindahl-Hirschman Index (HHI)"
+    description: "Sum of squared constituent portfolio weights (expressed as decimals) measuring look-through concentration."
+    expression:
+      dialects:
+        - dialect: "ANSI_SQL"
+          expression: "SUM(POWER(etf_issuer_metadata.holding_weight_pct / 100.0, 2))"
+        - dialect: "PYTHON_STDLIB"
+          expression: "round(sum((w / 100.0) ** 2 for w in weights), 5)"
+    ai_context:
+      instructions: "When parsed holdings coverage is <80%, HHI is a lower-bound estimate and must be flagged."
+      synonyms:
+        - "HHI 集中度指數"
+    custom_extensions:
+      - vendor_name: "AGY_CERTIFIED"
+        data:
+          tier: "certified"
+          owner: "agy-etf"
+          unit: "index"
+          output_json_path: "concentration.hhi"
+          tolerance: 0.0001
+          null_policy: "strict_null_if_no_holdings"
+          proprietary_boundary: "certified_public_formula"
+
+  - name: "effective_holdings_count"
+    label: "Effective Number of Holdings (1 / HHI)"
+    description: "Reciprocal of HHI representing the equivalent number of equal-weighted positions."
+    expression:
+      dialects:
+        - dialect: "ANSI_SQL"
+          expression: "1.0 / NULLIF(hhi_concentration, 0)"
+        - dialect: "PYTHON_STDLIB"
+          expression: "round(1.0 / hhi, 1) if hhi > 0 else None"
+    ai_context:
+      instructions: "Exposes hidden concentration in cap-weighted ETFs that hold hundreds of names but behave like 30–50 stocks."
+      synonyms:
+        - "有效持股數"
+        - "1/HHI"
+    custom_extensions:
+      - vendor_name: "AGY_CERTIFIED"
+        data:
+          tier: "certified"
+          owner: "agy-etf"
+          unit: "count"
+          output_json_path: "concentration.effective_holdings"
+          tolerance: 0.2
+          null_policy: "strict_null_if_hhi_zero"
+          proprietary_boundary: "certified_public_formula"
+
+  - name: "top10_weight_pct"
+    label: "Top-10 Holdings Concentration (%)"
+    description: "Aggregate portfolio weight of the 10 largest constituents in percent."
+    expression:
+      dialects:
+        - dialect: "ANSI_SQL"
+          expression: "SUM(top_10_holding_weight_pct)"
+        - dialect: "PYTHON_STDLIB"
+          expression: "round(sum(sorted_weights[:10]), 2)"
+    ai_context:
+      instructions: "Sorted descending by constituent weight before summing the top 10."
+      synonyms:
+        - "前十大持股權重"
+    custom_extensions:
+      - vendor_name: "AGY_CERTIFIED"
+        data:
+          tier: "certified"
+          owner: "agy-etf"
+          unit: "%"
+          output_json_path: "concentration.top10_weight_pct"
+          tolerance: 0.1
+          null_policy: "strict_null_if_no_holdings"
+          proprietary_boundary: "certified_public_formula"
+
+  - name: "pairwise_portfolio_overlap_pct"
+    label: "Pairwise Portfolio Overlap (%)"
+    description: "Sum of minimum weights across overlapping holdings between the target ETF and an existing portfolio: sum(min(w_etf, w_portfolio))."
+    expression:
+      dialects:
+        - dialect: "ANSI_SQL"
+          expression: "SUM(LEAST(w_etf_pct, w_portfolio_pct))"
+        - dialect: "PYTHON_STDLIB"
+          expression: "round(sum(min(etf_w[s], port_w[s]) for s in common_symbols), 2)"
+    ai_context:
+      instructions: "Bounded in [0%, 100%]; >60% redundant overlap triggers hard cap in scorecard."
+      synonyms:
+        - "持倉重疊度"
+        - "portfolio overlap"
+    custom_extensions:
+      - vendor_name: "AGY_CERTIFIED"
+        data:
+          tier: "certified"
+          owner: "agy-etf"
+          unit: "%"
+          output_json_path: "overlap.overlap_pct"
+          tolerance: 0.1
+          redundant_overlap_threshold_pct: 60.0
+          null_policy: "strict_null_when_portfolio_not_supplied"
+          proprietary_boundary: "certified_public_formula"
+
+  - name: "leveraged_volatility_decay_est_pct"
+    label: "Leveraged/Inverse Volatility Decay Estimate (%)"
+    description: "Annualized geometric compounding drag for daily-reset leveraged/inverse ETFs: 0.5 * b * (b - 1) * sigma^2 * 100."
+    expression:
+      dialects:
+        - dialect: "ANSI_SQL"
+          expression: "0.5 * leverage_factor * (leverage_factor - 1.0) * POWER((annualized_volatility_pct / 100.0) / GREATEST(1.0, ABS(leverage_factor)), 2) * 100.0"
+        - dialect: "PYTHON_STDLIB"
+          expression: "round(0.5 * b * (b - 1.0) * (sigma ** 2) * 100.0, 2)"
+    ai_context:
+      instructions: "Applies only to leveraged_inverse archetype; approximates underlying sigma as ETF annualized vol divided by max(1, |b|)."
+      synonyms:
+        - "槓桿波動耗損"
+        - "beta slippage"
+    custom_extensions:
+      - vendor_name: "AGY_CERTIFIED"
+        data:
+          tier: "certified"
+          owner: "agy-etf"
+          unit: "%"
+          output_json_path: "performance_and_risk.leveraged_est_annual_vol_decay_pct"
+          tolerance: 0.05
+          null_policy: "strict_null_for_non_leveraged_etfs"
+          proprietary_boundary: "certified_public_formula"
